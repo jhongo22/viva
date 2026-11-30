@@ -1,0 +1,18 @@
+# Local raw assets & captures
+_raw/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+
+# Environment / secrets
+.env
+.env.*

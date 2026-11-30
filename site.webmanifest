@@ -1,0 +1,22 @@
+{
+  "name": "Noche Viva — La Habana al caer la noche",
+  "short_name": "Noche Viva",
+  "description": "Una calle colonial que se abre edificio por edificio y cae en noche de neón. Plazas, música en vivo, ron, paladares y estancias en La Habana.",
+  "lang": "es",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0b0c",
+  "theme_color": "#0b0b0c",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
