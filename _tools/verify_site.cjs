@@ -82,28 +82,32 @@ async function run() {
     await page.waitForTimeout(120);
     await page.screenshot({ path: path.join(SHOTS, "d-frame1-facade.png") });
 
-    // Wait for 0.40s hold + 1.18s fan-out -> landed daylight street
+    // Wait for 0.40s hold + 1.18s fan-out -> landed daylight street (F0)
     await page.waitForTimeout(2100);
-    await page.screenshot({ path: path.join(SHOTS, "d-landed-day.png") });
+    await page.screenshot({ path: path.join(SHOTS, "d-f0-day.png") });
 
-    // Scroll mid-hero (triggers WebGL2 upgrade + dusk tilt)
+    // Scroll hero keyframes: F1 Sunset (~35%), F2 Dusk (~68%), F3 Full Neon + Ledge (100%)
     const trackMax = await page.evaluate(() => {
       const t = document.getElementById("inicio");
       return t.offsetHeight - window.innerHeight;
     });
-    await page.evaluate((y) => window.scrollTo(0, y), Math.round(trackMax * 0.55));
-    await page.waitForTimeout(1200);
-    await page.screenshot({ path: path.join(SHOTS, "d-mid-scroll-dusk.png") });
+    await page.evaluate((y) => window.scrollTo(0, y), Math.round(trackMax * 0.35));
+    await page.waitForTimeout(1100);
+    await page.screenshot({ path: path.join(SHOTS, "d-f1-sunset.png") });
 
-    // Scroll to bottom of hero track (full neon night + stone ledge at 79.9% + NOCHE VIVA)
+    await page.evaluate((y) => window.scrollTo(0, y), Math.round(trackMax * 0.68));
+    await page.waitForTimeout(1100);
+    await page.screenshot({ path: path.join(SHOTS, "d-f2-dusk.png") });
+
+    // Scroll to bottom of hero track (full neon night + coral stone ledge + CALLE VIVA)
     await page.evaluate((y) => window.scrollTo(0, y), trackMax);
     await page.waitForTimeout(1200);
-    await page.screenshot({ path: path.join(SHOTS, "d-bottom-night-ledge.png") });
+    await page.screenshot({ path: path.join(SHOTS, "d-f3-night-ledge.png") });
 
-    // Lower sections: Plazas, Música filter, Mapa, Contacto, Footer
-    await page.evaluate(() => document.getElementById("plazas").scrollIntoView());
+    // Lower sections: Plazuelas, Música filter, Mapa, Reservas, Footer
+    await page.evaluate(() => document.getElementById("plazuelas").scrollIntoView());
     await page.waitForTimeout(500);
-    await page.screenshot({ path: path.join(SHOTS, "d-plazas.png") });
+    await page.screenshot({ path: path.join(SHOTS, "d-plazuelas.png") });
 
     // Test Música filter button
     await page.click('.filter-btn[data-day="viernes"]');
@@ -119,10 +123,10 @@ async function run() {
     await page.screenshot({ path: path.join(SHOTS, "d-mapa.png") });
 
     // Test Reservation Form
-    await page.evaluate(() => document.getElementById("contacto").scrollIntoView());
+    await page.evaluate(() => document.getElementById("reservas").scrollIntoView());
     await page.waitForTimeout(300);
     await page.fill("#f-nombre", "Sofía Valdés");
-    await page.fill("#f-email", "sofia@nocheviva.cu");
+    await page.fill("#f-email", "sofia@calleviva.co");
     await page.check("#f-privacidad");
     await page.click('#reservation-form button[type="submit"]');
     const formStatus = await page.textContent("#form-status");
@@ -162,12 +166,12 @@ async function run() {
     await mPage.screenshot({ path: path.join(SHOTS, "m-frame1.png") });
 
     await mPage.waitForTimeout(2100);
-    await mPage.screenshot({ path: path.join(SHOTS, "m-landed-day.png") });
+    await mPage.screenshot({ path: path.join(SHOTS, "m-f0-day.png") });
 
     const mTrackMax = await mPage.evaluate(() => document.getElementById("inicio").offsetHeight - window.innerHeight);
     await mPage.evaluate((y) => window.scrollTo(0, y), mTrackMax);
     await mPage.waitForTimeout(1200);
-    await mPage.screenshot({ path: path.join(SHOTS, "m-bottom-night.png") });
+    await mPage.screenshot({ path: path.join(SHOTS, "m-f3-night.png") });
 
     report.checks.mobile = await mPage.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,

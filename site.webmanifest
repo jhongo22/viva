@@ -1,12 +1,12 @@
 {
-  "name": "Noche Viva — La Habana al caer la noche",
-  "short_name": "Noche Viva",
-  "description": "Una calle colonial que se abre edificio por edificio y cae en noche de neón. Plazas, música en vivo, ron, paladares y estancias en La Habana.",
-  "lang": "es",
+  "name": "Calle Viva — Getsemaní al caer la noche",
+  "short_name": "Calle Viva",
+  "description": "Experiencia cultural, musical y gastronómica en la Calle de la Media Luna, Getsemaní, Cartagena de Indias.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b0b0c",
-  "theme_color": "#0b0b0c",
+  "background_color": "#0b0c10",
+  "theme_color": "#0b0c10",
+  "lang": "es",
   "icons": [
     {
       "src": "/icon-192.png",

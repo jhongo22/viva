@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://nocheviva.cu/sitemap.xml
+Sitemap: https://calleviva.co/sitemap.xml

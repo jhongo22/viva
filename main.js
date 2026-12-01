@@ -24,6 +24,9 @@
   const worldNight = document.getElementById("world-night");
   const siteNav = document.getElementById("site-nav");
   const scrollCue = document.getElementById("scroll-cue");
+  const frameHud = document.getElementById("frame-hud");
+  const frameHudLabel = document.getElementById("frame-hud-label");
+  const frameHudFill = document.getElementById("frame-hud-fill");
 
   // 30 fps measured lookup tables
   const S_TABLE = [
@@ -52,16 +55,16 @@
     1.02, 0.978, 0.95, 0.921, 0.895, 0.871, 0.851, 0.834, 0.818, 0.807, 0.801, 0.799
   ];
 
-  // Eight street vertical slices + outer 9% mirror extension on A and H
+  // Eight street vertical slices nudged so no Cartagena sign is split + outer 9% mirror extension on A and H
   const PIECE_DEFS = [
-    { id: "A", u0: 0,      u1: 0.2045, m0: -0.09,  m1: 0.2045 },
-    { id: "B", u0: 0.2045, u1: 0.325,  m0: 0.2045, m1: 0.325  },
-    { id: "C", u0: 0.325,  u1: 0.35,   m0: 0.325,  m1: 0.35   },
-    { id: "D", u0: 0.35,   u1: 0.372,  m0: 0.35,   m1: 0.372  },
-    { id: "E", u0: 0.372,  u1: 0.628,  m0: 0.372,  m1: 0.628  },
-    { id: "F", u0: 0.628,  u1: 0.76,   m0: 0.628,  m1: 0.76   },
-    { id: "G", u0: 0.76,   u1: 0.805,  m0: 0.76,   m1: 0.805  },
-    { id: "H", u0: 0.805,  u1: 1.0,    m0: 0.805,  m1: 1.09   }
+    { id: "A", u0: 0,     u1: 0.145, m0: -0.09, m1: 0.145 },
+    { id: "B", u0: 0.145, u1: 0.335, m0: 0.145, m1: 0.335 },
+    { id: "C", u0: 0.335, u1: 0.354, m0: 0.335, m1: 0.354 },
+    { id: "D", u0: 0.354, u1: 0.378, m0: 0.354, m1: 0.378 },
+    { id: "E", u0: 0.378, u1: 0.622, m0: 0.378, m1: 0.622 },
+    { id: "F", u0: 0.622, u1: 0.755, m0: 0.622, m1: 0.755 },
+    { id: "G", u0: 0.755, u1: 0.835, m0: 0.755, m1: 0.835 },
+    { id: "H", u0: 0.835, u1: 1.0,   m0: 0.835, m1: 1.09  }
   ];
   // Draw order: inner pieces first, outer pieces on top
   const DRAW_ORDER = [4, 3, 5, 2, 6, 1, 0, 7];
@@ -135,15 +138,14 @@
   let glUniforms = null;
   let glCanvas = null;
   let pieceBuffers = [];
-  let texDay = null;
-  let texNight = null;
+  let texFrames = [null, null, null, null];
   let divFallbackPieces = null;
 
   function yieldTask() {
     return new Promise((res) => window.setTimeout(res, 8));
   }
 
-  async function initWebGL2(dayImg, nightImg) {
+  async function initWebGL2(frameImgs) {
     glCanvas = document.createElement("canvas");
     glCanvas.setAttribute("aria-hidden", "true");
     gl = glCanvas.getContext("webgl2", {
@@ -180,10 +182,11 @@
     const fsSrc = `#version 300 es
       precision highp float;
       in vec2 vUv;
-      uniform sampler2D uDay;
-      uniform sampler2D uNight;
-      uniform float uNightAmount;
-      uniform float uNightShift;
+      uniform sampler2D uF0;
+      uniform sampler2D uF1;
+      uniform sampler2D uF2;
+      uniform sampler2D uF3;
+      uniform float uProgress;
       out vec4 outColor;
       float mirrorU(float u) {
         if (u < 0.0) return -u;
@@ -191,11 +194,19 @@
         return u;
       }
       void main() {
-        float u = mirrorU(vUv.x);
-        float nu = clamp(u + uNightShift * clamp((0.87 - u) / 0.37, 0.0, 1.0), 0.0, 1.0);
-        vec4 dayCol = texture(uDay, vec2(u, vUv.y));
-        vec4 nightCol = texture(uNight, vec2(nu, vUv.y));
-        outColor = mix(dayCol, nightCol, uNightAmount);
+        vec2 uv = vec2(mirrorU(vUv.x), vUv.y);
+        float s = clamp(uProgress, 0.0, 1.0) * 3.0;
+        vec4 c0 = texture(uF0, uv);
+        vec4 c1 = texture(uF1, uv);
+        vec4 c2 = texture(uF2, uv);
+        vec4 c3 = texture(uF3, uv);
+        if (s < 1.0) {
+          outColor = mix(c0, c1, s);
+        } else if (s < 2.0) {
+          outColor = mix(c1, c2, s - 1.0);
+        } else {
+          outColor = mix(c2, c3, s - 2.0);
+        }
       }
     `;
 
@@ -226,10 +237,11 @@
       uPlate: gl.getUniformLocation(glProg, "uPlate"),
       uPieceOffset: gl.getUniformLocation(glProg, "uPieceOffset"),
       uPan: gl.getUniformLocation(glProg, "uPan"),
-      uDay: gl.getUniformLocation(glProg, "uDay"),
-      uNight: gl.getUniformLocation(glProg, "uNight"),
-      uNightAmount: gl.getUniformLocation(glProg, "uNightAmount"),
-      uNightShift: gl.getUniformLocation(glProg, "uNightShift")
+      uF0: gl.getUniformLocation(glProg, "uF0"),
+      uF1: gl.getUniformLocation(glProg, "uF1"),
+      uF2: gl.getUniformLocation(glProg, "uF2"),
+      uF3: gl.getUniformLocation(glProg, "uF3"),
+      uProgress: gl.getUniformLocation(glProg, "uProgress")
     };
 
     await yieldTask();
@@ -255,8 +267,6 @@
       return { vao, count: (cols + 1) * 2 };
     });
 
-    await yieldTask();
-
     function makeTex(img) {
       const t = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, t);
@@ -269,16 +279,16 @@
       return t;
     }
 
-    texDay = makeTex(dayImg);
-    await yieldTask();
-    texNight = makeTex(nightImg);
+    for (let i = 0; i < 4; i++) {
+      await yieldTask();
+      texFrames[i] = makeTex(frameImgs[i]);
+    }
 
     state.nightUploaded = true;
     glCanvas.width = Math.round(state.W * state.dpr);
     glCanvas.height = Math.round(state.H * state.dpr);
     gl.viewport(0, 0, glCanvas.width, glCanvas.height);
 
-    // Draw initial frame before swapping into DOM
     state.glReady = true;
     divFallbackPieces = null;
     layersEl.innerHTML = "";
@@ -374,13 +384,15 @@
     if (state.glUpgrading || state.glReady || state.fallbackMode || !state.dayImg || !state.nightSrc) return;
     state.glUpgrading = true;
     ensureNightTexture();
-    const glDaySrc = state.W <= 600 ? "/img/street-day-1280.webp" : state.daySrc;
-    const glNightSrc = state.W <= 600 ? "/img/street-night-1280.webp" : state.nightSrc;
+    const glW = state.W <= 600 ? 1280 : Math.min(1920, pickStreetWidth(Math.max(state.W, state.H * 1.26 * 1.506)));
+    const f0Src = `/img/street-f0-${glW}.webp`;
     Promise.all([
-      glDaySrc === state.daySrc ? Promise.resolve(state.dayImg) : loadImage(glDaySrc),
-      loadImage(glNightSrc)
+      f0Src === state.daySrc ? Promise.resolve(state.dayImg) : loadImage(f0Src),
+      loadImage(`/img/street-f1-${glW}.webp`),
+      loadImage(`/img/street-f2-${glW}.webp`),
+      loadImage(`/img/street-f3-${glW}.webp`)
     ])
-      .then(([dayImg, nightImg]) => initWebGL2(dayImg, nightImg))
+      .then((imgs) => initWebGL2(imgs))
       .then(() => {
         scheduleTick();
       })
@@ -546,6 +558,21 @@
     const pan = evalLut(PAN_TABLE, k - 116);
     const ledgeTop = evalLut(LEDGE_TABLE, k - 137);
 
+    // Update 4-frame scroll HUD
+    if (frameHud && frameHudLabel && frameHudFill) {
+      const showHud = state.introDone && cachedScrollY > 8 && cachedScrollY < state.trackHeight - state.H * 0.45 && nightAmount < 0.995;
+      frameHud.classList.toggle("is-visible", showHud);
+      if (showHud) {
+        const label =
+          nightAmount < 0.22 ? "01 · MEDIODÍA" :
+          nightAmount < 0.54 ? "02 · ATARDECER DORADO" :
+          nightAmount < 0.84 ? "03 · CREPÚSCULO" :
+          "04 · CALLE VIVA";
+        frameHudLabel.textContent = label;
+        frameHudFill.style.width = `${Math.round(nightAmount * 100)}%`;
+      }
+    }
+
     if (nightAmount > 0.001) {
       ensureNightTexture();
     }
@@ -577,19 +604,17 @@
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.useProgram(glProg);
 
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, texDay);
-      gl.uniform1i(glUniforms.uDay, 0);
-
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, texNight);
-      gl.uniform1i(glUniforms.uNight, 1);
+      const texUniforms = [glUniforms.uF0, glUniforms.uF1, glUniforms.uF2, glUniforms.uF3];
+      for (let t = 0; t < 4; t++) {
+        gl.activeTexture(gl.TEXTURE0 + t);
+        gl.bindTexture(gl.TEXTURE_2D, texFrames[t]);
+        gl.uniform1i(texUniforms[t], t);
+      }
 
       gl.uniform2f(glUniforms.uViewport, W, H);
       gl.uniform3f(glUniforms.uPlate, state.pw, state.ph, state.px);
       gl.uniform1f(glUniforms.uPan, pan);
-      gl.uniform1f(glUniforms.uNightAmount, nightAmount);
-      gl.uniform1f(glUniforms.uNightShift, 0.0);
+      gl.uniform1f(glUniforms.uProgress, nightAmount);
 
       for (let d = 0; d < DRAW_ORDER.length; d++) {
         const idx = DRAW_ORDER[d];
@@ -663,8 +688,9 @@
     layout(true);
     const cssW = Math.max(state.W, state.H * 1.26 * 1.506);
     const streetW = pickStreetWidth(cssW);
-    const daySrc = `/img/street-day-${streetW}.webp`;
-    const nightSrc = `/img/street-night-${streetW}.webp`;
+    const daySrc = `/img/street-f0-${streetW}.webp`;
+    const nightW = streetW <= 960 ? 1280 : Math.min(1920, streetW);
+    const nightSrc = `/img/street-f3-${nightW}.webp`;
     state.daySrc = daySrc;
     state.nightSrc = nightSrc;
 
@@ -741,33 +767,33 @@
   // 2. Interactive district map
   const LANDMARKS = [
     {
-      title: "1. Plaza Central y Umbral",
-      desc: "Acceso principal por Calle Lamparilla. Punto de encuentro desde las 17:00 h con vista completa al corredor de neones.",
+      title: "1. Portal de la Media Luna",
+      desc: "Acceso principal por Carrera 10 en Getsemaní. Punto de encuentro desde las 17:00 h frente al corredor de neones.",
       hours: "Acceso peatonal · Rampa adaptada disponible"
     },
     {
-      title: "2. Bodega de Rones",
-      desc: "Barra principal y cava de soleras añejas de 7 a 25 años. Catas guiadas a las 19:00 y 21:30 h.",
+      title: "2. Cantina de Destilados",
+      desc: "Barra de caña artesanal, destilados del Caribe y catas guiadas a las 19:00 y 21:30 h.",
       hours: "Mar – Dom · 17:30 – 01:30 (Vie/Sáb 03:00)"
     },
     {
-      title: "3. Salón La Habanera y Salsa",
-      desc: "Bóvedas centenarias con escenario acústico de son cubano, bolero y pista de salsa.",
+      title: "3. Salón El Mirador & Son",
+      desc: "Balcones tallados con programación de gaita, son cubano, jazz caribeño y pista de madera.",
       hours: "Sets en vivo · Desde las 20:30 h"
     },
     {
-      title: "4. Paladar de Patio",
-      desc: "Patio interior al aire libre con arcos coralinos, cocina al carbón de marabú y mesas bajo faroles.",
+      title: "4. Terraza Gastronómica",
+      desc: "Patio abierto rodeado de veraneras magenta con cocina a la brasa, arroces costeros y coctelería.",
       hours: "Cena · 18:00 – 01:00 h"
     },
     {
-      title: "5. Estancias y Hotel Boutique",
-      desc: "Recepción privada y 14 suites con balcón forjado y contraventanas dobles insonorizadas.",
+      title: "5. Posadas Coloniales",
+      desc: "Recepción privada y 12 habitaciones con contraventanas esmeralda y doble aislamiento acústico.",
       hours: "Check-in 15:00 · Conserjería 24 h"
     },
     {
-      title: "6. Callejón Rumba",
-      desc: "Tramo norte junto a Calle Obrapía donde culminan las descargas de percusión y metales los fines de semana.",
+      title: "6. Plazuela del Ritmo & Vinilo",
+      desc: "Tramo norte junto a Calle del Guerrero donde cierran las descargas de tambores y tornamesas.",
       hours: "Vie y Sáb · 23:00 – 03:00 h"
     }
   ];
@@ -787,8 +813,8 @@
       p.setAttribute("aria-pressed", String(active));
       const c = p.querySelector(".pin-outer");
       if (c) {
-        c.setAttribute("fill", active ? "#ff7a33" : "#1d2028");
-        c.setAttribute("stroke", active ? "#f4f2ee" : "#ff7a33");
+        c.setAttribute("fill", active ? "#ff9436" : "#171a22");
+        c.setAttribute("stroke", active ? "#f4f2ee" : "#ff9436");
       }
     });
     pinTabs.forEach((t) => t.setAttribute("aria-pressed", String(Number(t.getAttribute("data-pin")) === idx)));
@@ -862,11 +888,11 @@
     });
   }
 
-  // 5. Cookie banner (appears gently after hero track so Frame 1 & NOCHE VIVA stay unobstructed)
+  // 5. Cookie banner (appears gently after hero track so Frame 1 & CALLE VIVA stay unobstructed)
   const cookieBar = document.getElementById("cookie-bar");
   const cookieAccept = document.getElementById("cookie-accept");
   try {
-    if (cookieBar && !localStorage.getItem("nv_cookie_ok")) {
+    if (cookieBar && !localStorage.getItem("cv_cookie_ok")) {
       const revealCookie = () => {
         if (cachedScrollY > Math.max(300, state.trackHeight * 0.7)) {
           cookieBar.hidden = false;
@@ -876,7 +902,7 @@
       window.addEventListener("scroll", revealCookie, { passive: true });
     }
     cookieAccept?.addEventListener("click", () => {
-      localStorage.setItem("nv_cookie_ok", "1");
+      localStorage.setItem("cv_cookie_ok", "1");
       if (cookieBar) cookieBar.hidden = true;
     });
   } catch (_) {
