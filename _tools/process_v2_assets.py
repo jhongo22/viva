@@ -370,23 +370,26 @@ def main():
     print("1. Synthesizing 4 pixel-locked keyframes (f0 midday -> f1 sunset -> f2 dusk -> f3 neon night)...")
     f0_raw = Image.open(os.path.join(RAW, "v2-street-f0-day.jpg")).convert("RGB")
     f0_2048 = crop_to_aspect(f0_raw, 1.506, y_bias=0.48).resize((2048, 1360), Image.Resampling.LANCZOS)
+    f0_2048 = f0_2048.filter(ImageFilter.UnsharpMask(radius=1.3, percent=95, threshold=3))
     f1_2048, f2_2048, f3_2048 = synthesize_keyframes(f0_2048)
 
     for idx, im in enumerate((f0_2048, f1_2048, f2_2048, f3_2048)):
-        im.resize((1280, 850), Image.Resampling.LANCZOS).save(os.path.join(RAW, f"v2-f{idx}-preview.jpg"), "JPEG", quality=88)
+        im.resize((1280, 850), Image.Resampling.LANCZOS).save(os.path.join(RAW, f"v2-f{idx}-preview.jpg"), "JPEG", quality=92)
 
-    save_webp_variants(f0_2048, "street-f0", [(800, 36), (960, 42), (1280, 56), (1600, 38), (1920, 24), (2048, 72)])
-    save_webp_variants(f1_2048, "street-f1", [(1280, 68), (1600, 72), (1920, 72)])
-    save_webp_variants(f2_2048, "street-f2", [(1280, 72), (1600, 76), (1920, 76)])
-    save_webp_variants(f3_2048, "street-f3", [(1280, 74), (1600, 78), (1920, 78)])
+    save_webp_variants(f0_2048, "street-f0", [(800, 86), (960, 88), (1280, 90), (1600, 90), (1920, 92), (2048, 92)])
+    save_webp_variants(f1_2048, "street-f1", [(1280, 88), (1600, 90), (1920, 90), (2048, 92)])
+    save_webp_variants(f2_2048, "street-f2", [(1280, 88), (1600, 90), (1920, 90), (2048, 92)])
+    save_webp_variants(f3_2048, "street-f3", [(1280, 88), (1600, 90), (1920, 90), (2048, 92)])
 
     print("2. Processing terracotta/emerald facade...")
     fac = process_facade(Image.open(os.path.join(RAW, "v2-facade.jpg")).convert("RGB"))
-    save_webp_variants(fac, "facade", [(720, 60), (960, 66), (1280, 78), (1600, 80), (1920, 82)])
+    fac = fac.filter(ImageFilter.UnsharpMask(radius=1.1, percent=75, threshold=3))
+    save_webp_variants(fac, "facade", [(720, 86), (960, 88), (1280, 90), (1600, 90), (1920, 92)])
 
     print("3. Processing coral-stone ledge...")
     ldg = process_ledge(Image.open(os.path.join(RAW, "v2-ledge.jpg")).convert("RGB"))
-    save_webp_variants(ldg, "ledge", [(1280, 66), (1920, 78)])
+    ldg = ldg.filter(ImageFilter.UnsharpMask(radius=1.2, percent=80, threshold=3))
+    save_webp_variants(ldg, "ledge", [(1280, 88), (1920, 92)])
 
     print("4. Generating icons & og-image...")
     generate_icons_and_og(f3_2048)

@@ -110,8 +110,9 @@
   }
 
   function pickStreetWidth(wCss) {
-    if (state.W <= 600) return 800;
-    const target = wCss * Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (state.W <= 600) return dpr > 1 ? 1600 : 1280;
+    const target = wCss * dpr;
     const opts = [1280, 1600, 1920, 2048];
     for (let i = 0; i < opts.length; i++) {
       if (opts[i] >= target * 0.93) return opts[i];
@@ -267,6 +268,14 @@
       return { vao, count: (cols + 1) * 2 };
     });
 
+    const anisoExt =
+      gl.getExtension("EXT_texture_filter_anisotropic") ||
+      gl.getExtension("WEBKIT_EXT_texture_filter_anisotropic") ||
+      gl.getExtension("MOZ_EXT_texture_filter_anisotropic");
+    const maxAniso = anisoExt
+      ? Math.min(8, gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1)
+      : 1;
+
     function makeTex(img) {
       const t = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, t);
@@ -274,6 +283,9 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      if (anisoExt && maxAniso > 1) {
+        gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+      }
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
       gl.generateMipmap(gl.TEXTURE_2D);
       return t;
@@ -384,7 +396,9 @@
     if (state.glUpgrading || state.glReady || state.fallbackMode || !state.dayImg || !state.nightSrc) return;
     state.glUpgrading = true;
     ensureNightTexture();
-    const glW = state.W <= 600 ? 1280 : Math.min(1920, pickStreetWidth(Math.max(state.W, state.H * 1.26 * 1.506)));
+    const glW = state.W <= 600
+      ? (state.dpr > 1 ? 1600 : 1280)
+      : pickStreetWidth(Math.max(state.W, state.H * 1.26 * 1.506));
     const f0Src = `/img/street-f0-${glW}.webp`;
     Promise.all([
       f0Src === state.daySrc ? Promise.resolve(state.dayImg) : loadImage(f0Src),
@@ -689,7 +703,9 @@
     const cssW = Math.max(state.W, state.H * 1.26 * 1.506);
     const streetW = pickStreetWidth(cssW);
     const daySrc = `/img/street-f0-${streetW}.webp`;
-    const nightW = streetW <= 960 ? 1280 : Math.min(1920, streetW);
+    const nightW = state.W <= 600
+      ? (state.dpr > 1 ? 1600 : 1280)
+      : Math.max(1280, streetW);
     const nightSrc = `/img/street-f3-${nightW}.webp`;
     state.daySrc = daySrc;
     state.nightSrc = nightSrc;
@@ -711,6 +727,10 @@
       .then(([dayImg]) => {
         window.clearTimeout(timeoutId);
         if (state.fallbackMode) return;
+        if (track) {
+          state.trackTop = track.offsetTop;
+          state.trackHeight = track.offsetHeight;
+        }
         state.dayImg = dayImg;
         state.ready = true;
         scheduleTick();
